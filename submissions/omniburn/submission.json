@@ -1,0 +1,1299 @@
+{
+  "$schema": "urn:programmable:v4-hook-submission:1.3.0",
+  "schemaVersion": 1,
+  "standardVersion": "1.3.0",
+  "stage": "proposal",
+  "model": {
+    "id": "omniburn",
+    "name": "OmniBurn",
+    "summary": "Launch a fixed-supply token whose canonical-pool project fee funds a creator-configured cross-chain buyback and burn.",
+    "userOutcome": "A creator selects a visible fee and destination token once, then manually or automatically converts accumulated project fees into verifiable cross-chain burns.",
+    "category": "cross-chain-buyback-burn",
+    "whyV4": "One immutable Uniswap v4 hook enforces the inclusive Programmable fee on every canonical-pool swap and isolates asynchronous bridge execution from trading."
+  },
+  "builder": {
+    "github": "vincenzofamoso",
+    "contact": "https://x.com/Blackbull_v4",
+    "beneficiary": null,
+    "licenseDeclaration": "Original OmniBurn project source is licensed under MIT; all third-party dependencies retain their own licenses and notices."
+  },
+  "publicMetadata": {
+    "project": {
+      "name": "OmniBurn",
+      "description": "A reusable Programmable v4 launch model that converts the project share of canonical-pool fees into cross-chain token buybacks and provable burns.",
+      "projectUri": "https://blackbullv4.fun",
+      "logoUri": null,
+      "logoContentHash": null,
+      "metadataMutable": true,
+      "metadataOwner": "Black Bull project website operator"
+    },
+    "token": {
+      "name": "OmniBurn Reference Token",
+      "symbol": "OBURN",
+      "metadataUri": null,
+      "metadataContentHash": null,
+      "logoUri": null,
+      "logoContentHash": null,
+      "metadataMutable": false,
+      "metadataOwner": null
+    },
+    "claimedAffiliations": [
+      {
+        "organization": "Uniswap",
+        "relationship": "technology-use",
+        "evidenceUri": null
+      },
+      {
+        "organization": "deBridge",
+        "relationship": "technology-use",
+        "evidenceUri": null
+      }
+    ],
+    "providerPresentations": []
+  },
+  "target": {
+    "chainId": 1,
+    "network": "ethereum",
+    "solidityVersion": "0.8.26",
+    "evmVersion": "cancun",
+    "dependencyBaseline": "programmable-tested",
+    "officialLaunchProfileId": null
+  },
+  "assets": [
+    {
+      "id": "eth",
+      "role": "quote",
+      "origin": "native-eth",
+      "address": null,
+      "decimals": 18,
+      "decimalsSource": "native-eth-protocol",
+      "supplyPolicy": "native",
+      "initialSupply": null,
+      "behaviors": [
+        "standard"
+      ],
+      "controls": []
+    },
+    {
+      "id": "launched-token",
+      "role": "launched",
+      "origin": "new-fixed-supply",
+      "address": null,
+      "decimals": 18,
+      "decimalsSource": "implementation-constant",
+      "supplyPolicy": "fixed-at-creation",
+      "initialSupply": "1000000000000000000000000000",
+      "behaviors": [
+        "standard"
+      ],
+      "controls": []
+    }
+  ],
+  "launchLifecycle": {
+    "tokenCreation": {
+      "applicable": true,
+      "actor": "The reviewed launch factory creates one immutable fixed-supply reference token.",
+      "valueFlow": "The exact supply is minted once into the declared launch allocation without later mint authority.",
+      "custody": "The launcher accounts for the complete initial allocation; no undisclosed token custody exists.",
+      "failure": "Any creation or configuration failure reverts the complete launch.",
+      "event": "TokenCreated(address indexed token,uint256 supply,bytes32 indexed modelId)",
+      "notApplicableReason": null
+    },
+    "poolInitialization": {
+      "applicable": true,
+      "actor": "The launch factory initializes the exact canonical ETH/token PoolKey and immutable OmniBurn hook instance.",
+      "valueFlow": "Initialization binds the selected whole-number fee, destination configuration, executor and batch cap without moving bridge funds.",
+      "custody": "No bridge custody begins during initialization; launch configuration is stored by the hook and source escrow.",
+      "failure": "A mismatched PoolKey, fee outside one through ten percent, or invalid destination configuration reverts.",
+      "event": "OmniBurnConfigured(bytes32 indexed poolId,uint24 selectedFee,address indexed executor,bytes32 destinationConfigHash)",
+      "notApplicableReason": null
+    },
+    "liquidityFormation": {
+      "applicable": true,
+      "actor": "The launch transaction creates initial liquidity in the one canonical pool.",
+      "valueFlow": "The declared token allocation and creator-supplied native ETH enter standard PoolManager liquidity accounting.",
+      "custody": "The position ownership and exit policy are explicit in the launch transaction and are not controlled by the burn executor.",
+      "failure": "Liquidity formation failure reverts without changing the burn configuration.",
+      "event": "CanonicalLiquidityCreated(bytes32 indexed poolId,uint256 tokenAmount,uint256 ethAmount)",
+      "notApplicableReason": null
+    },
+    "initialTransaction": {
+      "applicable": true,
+      "actor": "The creator may execute one explicitly quoted initial swap through the reviewed router path.",
+      "valueFlow": "The initial swap follows the same fee, slippage, deadline and settlement rules as every later swap.",
+      "custody": "PoolManager settlement and hook liabilities account for all assets; no executor custody is involved.",
+      "failure": "Any quote, fee or settlement failure reverts the complete initial swap.",
+      "event": "The normal swap and fee-accrual events reconstruct this phase.",
+      "notApplicableReason": null
+    },
+    "trading": {
+      "applicable": true,
+      "actor": "A standard router and authenticated PoolManager execute all four supported swap quadrants.",
+      "valueFlow": "The hook accrues the selected inclusive quote-side fee while PoolManager settles the remaining swap amounts.",
+      "custody": "Platform and project liabilities remain separated by PoolId, currency and beneficiary.",
+      "failure": "Fee or settlement failure reverts that swap; an unavailable bridge or executor never runs in the callback and cannot block trading.",
+      "event": "OmniBurnFeeAccrued(bytes32 indexed poolId,address quoteAsset,uint256 grossQuoteVolume,uint256 platformAmount,uint256 burnAmount)",
+      "notApplicableReason": null
+    },
+    "feesAndClaims": {
+      "applicable": true,
+      "actor": "The immutable Programmable owner claims only its liability; the current creator-selected executor may dispatch only the project burn liability.",
+      "valueFlow": "Exactly 0.10 percent goes to Programmable and the remainder of the selected total enters the PoolId-scoped burn escrow.",
+      "custody": "The hook or source escrow holds each project batch until a typed deBridge order is created; the executor never receives funds.",
+      "failure": "A failed claim or dispatch reverts independently and leaves the recorded liability retryable.",
+      "event": "ProgrammableFeeClaimed and OmniBurnBatchDispatched events identify every withdrawal and order.",
+      "notApplicableReason": null
+    },
+    "dependencyFailure": {
+      "applicable": true,
+      "actor": "The creator executor or a manual creator action observes a deBridge, quote, RPC or destination-adapter failure.",
+      "valueFlow": "No new batch is dispatched on validation failure; an expired or canceled order returns only to the same PoolId-scoped source escrow.",
+      "custody": "Pending source funds remain in escrow and fulfilled destination output remains in the reviewed destination hook engine or burn adapter.",
+      "failure": "Trading continues; bounded batches are retried manually or by the creator-operated worker after the failure clears.",
+      "event": "OmniBurnBatchFailed(bytes32 indexed poolId,bytes32 indexed orderId,uint8 reason)",
+      "notApplicableReason": null
+    },
+    "retirement": {
+      "applicable": true,
+      "actor": "Creators stop selecting this immutable model version for new launches.",
+      "valueFlow": "Existing platform claims, burn liabilities, retries and standard liquidity exits remain available under the original configuration.",
+      "custody": "No administrator may sweep historical platform or burn liabilities during retirement.",
+      "failure": "Retirement cannot alter an existing pool, destination token, fee or beneficiary.",
+      "event": "A new model version is announced separately; existing immutable contracts emit no synthetic migration event.",
+      "notApplicableReason": null
+    }
+  },
+  "pool": {
+    "currency0": "eth",
+    "currency1": "launched-token",
+    "orderingRule": "Native ETH is currency0 and the launched token is currency1.",
+    "tickSpacing": 60,
+    "lpFee": {
+      "classification": "lp-fee",
+      "mode": "static",
+      "hundredthsOfBip": 3000,
+      "initialHundredthsOfBip": null,
+      "initializationPath": null,
+      "applicationMode": null,
+      "overrideFlagPolicy": null,
+      "persistentUpdateActor": null,
+      "persistentUpdateCallSites": [],
+      "rateLimit": null,
+      "updatePath": null,
+      "minimum": null,
+      "maximum": null,
+      "inputMetric": null,
+      "referenceAsset": null,
+      "measurementUnit": null,
+      "observationMode": null,
+      "observationWindow": null,
+      "curve": null,
+      "updateCadence": null,
+      "liquidityDecreaseBehavior": null,
+      "manipulationResistance": null,
+      "failureRule": null,
+      "recipient": "pool-liquidity-providers"
+    },
+    "canonical": true,
+    "alternativePools": "Alternative pools may exist and do not inherit this model's behavior."
+  },
+  "programmableFee": {
+    "policyId": "programmable-volume-fee-v1",
+    "policyVersion": "1.0.0",
+    "poolScope": "canonical-launch-pool-key",
+    "rates": {
+      "unit": "hundredths-of-bip",
+      "selectedHundredthsOfBip": 10000,
+      "minimumEffectiveHundredthsOfBip": 1000,
+      "effectiveHundredthsOfBip": 10000,
+      "platformHundredthsOfBip": 1000,
+      "projectHundredthsOfBip": 9000,
+      "formula": "effective=max(selected,1000);platform=1000;project=effective-1000",
+      "lpFeeExcluded": true
+    },
+    "basis": {
+      "volume": "gross-quote-side-swap-volume",
+      "quoteAsset": "canonical-pool-quote-asset"
+    },
+    "ownership": {
+      "owner": "0x4957f49620AFf3Adbbe8195a4f633E49cc93376c",
+      "immutable": true,
+      "claimAuthority": "owner-only",
+      "claimAvailability": "anytime",
+      "claimDestinationPolicy": "owner-or-owner-selected-per-claim",
+      "storedMutableRecipient": false,
+      "builderCanMutate": false,
+      "projectCanMutate": false,
+      "administratorCanMutate": false
+    },
+    "collection": {
+      "status": "pending-hook-integration",
+      "integration": "canonical-pool-hook",
+      "enforcement": "non-bypassable",
+      "hookFeeMechanismBinding": "hook.feeMechanism",
+      "supportedSwapModes": [
+        "zeroForOne-exactInput",
+        "zeroForOne-exactOutput",
+        "oneForZero-exactInput",
+        "oneForZero-exactOutput"
+      ],
+      "swapModePaths": {
+        "zeroForOneExactInput": "before-swap-return-delta",
+        "zeroForOneExactOutput": "after-swap-return-delta",
+        "oneForZeroExactInput": "after-swap-return-delta",
+        "oneForZeroExactOutput": "before-swap-return-delta"
+      },
+      "selfCallPolicy": "same-pool-swap-forbidden"
+    },
+    "accounting": {
+      "accrualMode": "claimable-liability",
+      "liabilityKeyDimensions": [
+        "poolId",
+        "currency",
+        "owner"
+      ],
+      "crossPoolNetting": false,
+      "valueFlowId": "hook-fee-accrual",
+      "collectionEvent": "OmniBurnFeeAccrued(bytes32 indexed poolId,address quoteAsset,uint256 grossQuoteVolume,uint256 platformAmount,uint256 burnAmount)",
+      "claimEvent": "ProgrammableFeeClaimed(bytes32 indexed poolId,address indexed owner,address indexed destination,address quoteAsset,uint256 amount)"
+    },
+    "evidence": {
+      "sourcePaths": [],
+      "testPaths": []
+    }
+  },
+  "hook": {
+    "used": true,
+    "base": "Pinned OpenZeppelin BaseHook from the Programmable-tested baseline.",
+    "upgradeable": false,
+    "sharedAcrossPools": false,
+    "poolNamespace": "One immutable hook instance serves one canonical PoolKey; accounting is additionally keyed by chain, model version, PoolId, currency and beneficiary.",
+    "poolAdmission": {
+      "enforcement": "The launch factory records the exact PoolKey at initialization and every callback rejects any other PoolId before state or value changes.",
+      "factoryOrRegistry": "Only the reviewed Programmable launch factory may perform the one-time canonical-pool initialization.",
+      "alternativePoolBehavior": "Alternative pools may exist but cannot use this hook instance or inherit its fee and burn behavior.",
+      "rejectionRule": "Any unregistered PoolId, mismatched PoolKey, second initialization or invalid fee configuration reverts."
+    },
+    "permissions": {
+      "beforeInitialize": false,
+      "afterInitialize": false,
+      "beforeAddLiquidity": false,
+      "afterAddLiquidity": false,
+      "beforeRemoveLiquidity": false,
+      "afterRemoveLiquidity": false,
+      "beforeSwap": true,
+      "afterSwap": true,
+      "beforeDonate": false,
+      "afterDonate": false,
+      "beforeSwapReturnDelta": true,
+      "afterSwapReturnDelta": true,
+      "afterAddLiquidityReturnDelta": false,
+      "afterRemoveLiquidityReturnDelta": false
+    },
+    "callbackPolicies": [
+      {
+        "callback": "beforeSwap",
+        "necessity": "When ETH is the specified quote currency, calculate and accrue the inclusive fee before the canonical-pool swap.",
+        "allowedReverts": "Only invalid PoolId admission, fee bounds, overflow, backing or atomic settlement failures may revert.",
+        "userExitImpact": "The callback does not govern liquidity removal or historical claims.",
+        "noSelfCallImpact": "The hook cannot initiate a same-pool swap, so skipped self-callbacks cannot bypass the fee."
+      },
+      {
+        "callback": "afterSwap",
+        "necessity": "When ETH is the executed unspecified quote currency, calculate and accrue the inclusive fee after exact execution is known.",
+        "allowedReverts": "Only invalid PoolId admission, fee bounds, overflow, backing or atomic settlement failures may revert.",
+        "userExitImpact": "The callback does not govern liquidity removal or historical claims.",
+        "noSelfCallImpact": "The hook cannot initiate a same-pool swap, so skipped self-callbacks cannot bypass the fee."
+      }
+    ],
+    "hookData": {
+      "used": false,
+      "schema": null,
+      "identitySource": null,
+      "trustedRouterDeploymentRecordId": null,
+      "callbackSenderRule": null,
+      "validation": null
+    },
+    "feeMechanism": {
+      "used": true,
+      "classification": "hook-owned-fee",
+      "chargedCurrency": "Native ETH, the canonical quote asset, on executed gross quote-side volume in all four supported swap modes.",
+      "swapQuadrants": {
+        "zeroForOneExactInput": {"currency":"currency0","basis":"gross-input","formula":"Apply the immutable selected total to executed gross ETH input; allocate 1000 units to Programmable and the remainder to burn escrow.","rounding":"down","maximumHundredthsOfBip":100000},
+        "zeroForOneExactOutput": {"currency":"currency0","basis":"gross-input","formula":"Apply the immutable selected total to executed gross ETH input; allocate 1000 units to Programmable and the remainder to burn escrow.","rounding":"down","maximumHundredthsOfBip":100000},
+        "oneForZeroExactInput": {"currency":"currency0","basis":"gross-output","formula":"Apply the immutable selected total to executed gross ETH output; allocate 1000 units to Programmable and the remainder to burn escrow.","rounding":"down","maximumHundredthsOfBip":100000},
+        "oneForZeroExactOutput": {"currency":"currency0","basis":"gross-output","formula":"Apply the immutable selected total to executed gross ETH output; allocate 1000 units to Programmable and the remainder to burn escrow.","rounding":"down","maximumHundredthsOfBip":100000}
+      },
+      "maximumHundredthsOfBip": 100000,
+      "collectionPath": "quadrant-dependent-swap-return-delta",
+      "collectionValueFlowId": "hook-fee-accrual",
+      "liabilityKeyDimensions": ["chainId","modelVersion","poolId","currency","beneficiary"],
+      "collectionEvent": "OmniBurnFeeAccrued(bytes32 indexed poolId,address quoteAsset,uint256 grossQuoteVolume,uint256 platformAmount,uint256 burnAmount)",
+      "recipients": [
+        {
+          "role": "programmable-platform",
+          "sharePpm": 100000,
+          "addressSource": "fixed-address",
+          "address": "0x4957f49620AFf3Adbbe8195a4f633E49cc93376c",
+          "binding": "exact-address",
+          "derivationRule": null,
+          "mutable": false,
+          "mutationController": "none",
+          "newAddressValidation": "none",
+          "mutationEvent": null
+        },
+        {
+          "role": "cross-chain-burn-escrow",
+          "sharePpm": 900000,
+          "addressSource": "derived-contract",
+          "address": null,
+          "binding": "immutable-derived-contract",
+          "derivationRule": "Derive the one source escrow from the reviewed factory, hook instance, PoolId and immutable destination configuration.",
+          "mutable": false,
+          "mutationController": "none",
+          "newAddressValidation": "none",
+          "mutationEvent": null
+        }
+      ],
+      "ownership": "At the one-percent reference setting, ten percent of the hook charge belongs to the immutable Programmable owner and ninety percent to the derived burn escrow; other whole-number launch settings recompute the immutable ratio from the same fixed 0.10 percent platform amount.",
+      "claimPolicy": "Only the Programmable owner may claim its liability. Project value may leave only through the typed batch-dispatch path to the immutable deBridge destination and burn adapter."
+    },
+    "customAccounting": {
+      "used": true,
+      "backingSource": "Every fee delta is backed by the exact ETH amount settled during the current swap and attributed before callback return.",
+      "conservationEquation": "For each PoolId and ETH beneficiary, collected fee equals platform liability plus burn liability plus declared rounding dust; every PoolManager delta is zero before unlock ends.",
+      "settlement": "Native ETH and ERC20 settlement use the exact PoolManager take or sync-transfer-settle sequence required by the delta sign, without bridge calls inside callbacks.",
+      "partialFillBehavior": "Accrue only the executed gross ETH amount represented by final PoolManager deltas after any partial fill.",
+      "liabilityNamespace": "chainId, modelVersion, PoolId, currency and beneficiary identify every liability.",
+      "liabilityKeyDimensions": ["chainId","modelVersion","poolId","currency","beneficiary"],
+      "crossPoolNetting": false,
+      "duplicateCurrencyPolicy": "Pools sharing ETH remain isolated by PoolId and may never net platform or burn liabilities.",
+      "failureIsolation": "Any fee or settlement failure reverts only the current swap; bridge and destination failures occur later and never touch PoolManager unlock state.",
+      "withdrawalOrdering": "Reduce the exact liability before transfer or dispatch, and revert the complete withdrawal if the external transfer or order creation fails."
+    },
+    "returnDeltaAccounting": {
+      "used": true,
+      "quadrants": {
+        "zeroForOneExactInput": {
+          "supported": true,
+          "specifiedCurrency": "currency0",
+          "unspecifiedCurrency": "currency1",
+          "amountSign": "negative-exact-input",
+          "specifiedComponent": {
+            "mode": "signed-bounded",
+            "formula": "Return the bounded ETH fee component backed by the exact PoolId-scoped liability accrued for this swap.",
+            "minimum": "No less than the negative ETH amount that can be settled atomically from the callback payment.",
+            "maximum": "No greater than the selected fee on executed gross ETH and never the complete specified amount.",
+            "minimumSign": "negative",
+            "maximumSign": "positive",
+            "positiveSettlementActions": [{"order":1,"actor":"hook","operation":"take","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"negative","counterparty":"beneficiary","authorizationRule":"Credit only the PoolId-scoped platform and burn liabilities.","msgValueRule":null,"amountRule":"Take exactly the returned fee delta backed by the current executed ETH amount.","completionDeadline":"before-hook-return"}],
+            "negativeSettlementActions": [{"order":1,"actor":"hook","operation":"sync","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"none","counterparty":"not-applicable","authorizationRule":null,"msgValueRule":null,"amountRule":"Sync the exact native ETH currency for this returned fee delta.","completionDeadline":"before-hook-return"},{"order":2,"actor":"hook","operation":"settle","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"positive","counterparty":"PoolManager","authorizationRule":null,"msgValueRule":"Supply exactly the native ETH needed to settle the returned negative delta.","amountRule":"Settle exactly the returned fee debt and no unrelated balance.","completionDeadline":"before-hook-return"}]
+          },
+          "unspecifiedComponent": {"mode":"zero-only","formula":null,"minimum":"0","maximum":"0","minimumSign":"zero","maximumSign":"zero","positiveSettlementActions":[],"negativeSettlementActions":[]},
+          "residualAmmEquation": "amountSpecified-plus-specifiedDelta",
+          "finalCallerDeltaEquation": "pool-manager-swap-delta-minus-hook-delta",
+          "specifiedDeltaCanConsumeEntireAmount": false,
+          "rounding": "Round the fee down and preserve a nonzero AMM leg; retain dust in the same PoolId namespace.",
+          "zeroAmmLeg": "forbidden",
+          "partialFillRule": "Accrue only final executed gross ETH and never the originally requested amount after a partial fill.",
+          "slippageInvariant": "The router validates the final caller delta after the hook fee is applied.",
+          "failureRule": "Revert the swap if the fee, backing, settlement or final caller delta cannot be proven."
+        },
+        "zeroForOneExactOutput": {
+          "supported": true,
+          "specifiedCurrency": "currency1",
+          "unspecifiedCurrency": "currency0",
+          "amountSign": "positive-exact-output",
+          "specifiedComponent": {"mode":"zero-only","formula":null,"minimum":"0","maximum":"0","minimumSign":"zero","maximumSign":"zero","positiveSettlementActions":[],"negativeSettlementActions":[]},
+          "unspecifiedComponent": {
+            "mode": "signed-bounded",
+            "formula": "Return the bounded ETH fee component backed by the exact PoolId-scoped liability calculated from executed gross input.",
+            "minimum": "No less than the negative ETH amount that can be settled atomically.",
+            "maximum": "No greater than the selected fee on executed gross ETH input.",
+            "minimumSign": "negative",
+            "maximumSign": "positive",
+            "positiveSettlementActions": [{"order":1,"actor":"hook","operation":"take","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"negative","counterparty":"beneficiary","authorizationRule":"Credit only the PoolId-scoped platform and burn liabilities.","msgValueRule":null,"amountRule":"Take exactly the returned ETH fee delta from executed input.","completionDeadline":"before-hook-return"}],
+            "negativeSettlementActions": [{"order":1,"actor":"hook","operation":"sync","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"none","counterparty":"not-applicable","authorizationRule":null,"msgValueRule":null,"amountRule":"Sync the exact native ETH currency for this returned fee delta.","completionDeadline":"before-hook-return"},{"order":2,"actor":"hook","operation":"settle","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"positive","counterparty":"PoolManager","authorizationRule":null,"msgValueRule":"Supply exactly the native ETH needed to settle the returned negative delta.","amountRule":"Settle exactly the returned fee debt and no unrelated balance.","completionDeadline":"before-hook-return"}]
+          },
+          "residualAmmEquation": "amountSpecified-plus-specifiedDelta",
+          "finalCallerDeltaEquation": "pool-manager-swap-delta-minus-hook-delta",
+          "specifiedDeltaCanConsumeEntireAmount": false,
+          "rounding": "Round down against the fee recipient and keep PoolId-scoped dust separate.",
+          "zeroAmmLeg": "forbidden",
+          "partialFillRule": "Accrue only the exact executed ETH input after any partial fill.",
+          "slippageInvariant": "The router validates maximum ETH input against the final caller delta.",
+          "failureRule": "Revert the swap if executed input, backing, settlement or the final caller delta cannot be proven."
+        },
+        "oneForZeroExactInput": {
+          "supported": true,
+          "specifiedCurrency": "currency1",
+          "unspecifiedCurrency": "currency0",
+          "amountSign": "negative-exact-input",
+          "specifiedComponent": {"mode":"zero-only","formula":null,"minimum":"0","maximum":"0","minimumSign":"zero","maximumSign":"zero","positiveSettlementActions":[],"negativeSettlementActions":[]},
+          "unspecifiedComponent": {
+            "mode": "signed-bounded",
+            "formula": "Return the bounded ETH fee component backed by the exact PoolId-scoped liability calculated from executed gross output.",
+            "minimum": "No less than the negative ETH amount that can be settled atomically.",
+            "maximum": "No greater than the selected fee on executed gross ETH output.",
+            "minimumSign": "negative",
+            "maximumSign": "positive",
+            "positiveSettlementActions": [{"order":1,"actor":"hook","operation":"take","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"negative","counterparty":"beneficiary","authorizationRule":"Credit only the PoolId-scoped platform and burn liabilities.","msgValueRule":null,"amountRule":"Take exactly the returned fee delta from executed ETH output.","completionDeadline":"before-hook-return"}],
+            "negativeSettlementActions": [{"order":1,"actor":"hook","operation":"sync","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"none","counterparty":"not-applicable","authorizationRule":null,"msgValueRule":null,"amountRule":"Sync the exact native ETH currency for this returned fee delta.","completionDeadline":"before-hook-return"},{"order":2,"actor":"hook","operation":"settle","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"positive","counterparty":"PoolManager","authorizationRule":null,"msgValueRule":"Supply exactly the native ETH needed to settle the returned negative delta.","amountRule":"Settle exactly the returned fee debt and no unrelated balance.","completionDeadline":"before-hook-return"}]
+          },
+          "residualAmmEquation": "amountSpecified-plus-specifiedDelta",
+          "finalCallerDeltaEquation": "pool-manager-swap-delta-minus-hook-delta",
+          "specifiedDeltaCanConsumeEntireAmount": false,
+          "rounding": "Round down against the fee recipient and keep PoolId-scoped dust separate.",
+          "zeroAmmLeg": "forbidden",
+          "partialFillRule": "Accrue only the exact executed gross ETH output after any partial fill.",
+          "slippageInvariant": "The router validates minimum ETH output against the final caller delta after fees.",
+          "failureRule": "Revert the swap if executed output, backing, settlement or the final caller delta cannot be proven."
+        },
+        "oneForZeroExactOutput": {
+          "supported": true,
+          "specifiedCurrency": "currency0",
+          "unspecifiedCurrency": "currency1",
+          "amountSign": "positive-exact-output",
+          "specifiedComponent": {
+            "mode": "signed-bounded",
+            "formula": "Gross up the specified ETH output by the bounded selected fee while preserving the exact requested net output.",
+            "minimum": "No less than the negative ETH amount that can be settled atomically.",
+            "maximum": "No greater than the selected fee gross-up and never the complete specified amount.",
+            "minimumSign": "negative",
+            "maximumSign": "positive",
+            "positiveSettlementActions": [{"order":1,"actor":"hook","operation":"take","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"negative","counterparty":"beneficiary","authorizationRule":"Credit only the PoolId-scoped platform and burn liabilities.","msgValueRule":null,"amountRule":"Take exactly the returned ETH fee delta for the grossed-up output.","completionDeadline":"before-hook-return"}],
+            "negativeSettlementActions": [{"order":1,"actor":"hook","operation":"sync","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"none","counterparty":"not-applicable","authorizationRule":null,"msgValueRule":null,"amountRule":"Sync the exact native ETH currency for this returned fee delta.","completionDeadline":"before-hook-return"},{"order":2,"actor":"hook","operation":"settle","currency":"specified","assetKind":"native","deltaOwner":"hook","deltaEffect":"positive","counterparty":"PoolManager","authorizationRule":null,"msgValueRule":"Supply exactly the native ETH needed to settle the returned negative delta.","amountRule":"Settle exactly the returned fee debt and no unrelated balance.","completionDeadline":"before-hook-return"}]
+          },
+          "unspecifiedComponent": {"mode":"zero-only","formula":null,"minimum":"0","maximum":"0","minimumSign":"zero","maximumSign":"zero","positiveSettlementActions":[],"negativeSettlementActions":[]},
+          "residualAmmEquation": "amountSpecified-plus-specifiedDelta",
+          "finalCallerDeltaEquation": "pool-manager-swap-delta-minus-hook-delta",
+          "specifiedDeltaCanConsumeEntireAmount": false,
+          "rounding": "Round the exact-output gross-up against the fee recipient and preserve the requested net ETH output.",
+          "zeroAmmLeg": "forbidden",
+          "partialFillRule": "Exact-output execution must preserve the final net ETH output or revert.",
+          "slippageInvariant": "The router validates maximum token input against the grossed-up final caller deltas.",
+          "failureRule": "Revert if gross-up, backing, settlement or the requested exact output cannot be preserved."
+        }
+      },
+      "executionEvent": "Emit PoolId, quote asset, gross quote volume, selected fee, platform amount, burn amount and final caller deltas."
+    },
+    "postReturnDeltaAccounting": {
+      "afterSwap": {
+        "used": true,
+        "returnedDeltaShape": "unspecified-currency-int128",
+        "positiveMeaning": "hook-credit-caller-debit",
+        "negativeMeaning": "hook-debt-caller-credit",
+        "backingSource": "The returned ETH amount is backed by the final executed unspecified quote amount and the exact PoolId liability update.",
+        "callerDeltaEquation": "protocol-delta-minus-hook-delta",
+        "componentPolicies": {
+          "unspecified": {"mode":"signed-bounded","formula":"Return only the bounded ETH fee calculated from final executed gross quote output or input.","minimum":"No less than atomically settleable backing.","maximum":"No more than the selected fee on final executed ETH.","minimumSign":"negative","maximumSign":"positive","positiveSettlementActions":[{"order":1,"actor":"hook","operation":"take","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"negative","counterparty":"beneficiary","authorizationRule":"Credit only exact PoolId-scoped liabilities.","msgValueRule":null,"amountRule":"Take exactly the returned post-swap ETH fee delta.","completionDeadline":"before-hook-return"}],"negativeSettlementActions":[{"order":1,"actor":"hook","operation":"sync","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"none","counterparty":"not-applicable","authorizationRule":null,"msgValueRule":null,"amountRule":"Sync the exact native ETH currency for this returned fee delta.","completionDeadline":"before-hook-return"},{"order":2,"actor":"hook","operation":"settle","currency":"unspecified","assetKind":"native","deltaOwner":"hook","deltaEffect":"positive","counterparty":"PoolManager","authorizationRule":null,"msgValueRule":"Supply exactly the native ETH settlement amount.","amountRule":"Settle exactly the returned post-swap fee debt.","completionDeadline":"before-hook-return"}]},
+          "currency0": null,
+          "currency1": null
+        },
+        "bounds": "The absolute returned amount cannot exceed the configured fee on the final executed ETH amount.",
+        "rounding": "Round down against recipients and retain dust inside the same PoolId namespace.",
+        "slippageOrMinimums": "The router checks the final caller deltas after the hook fee is applied.",
+        "failureRule": "Revert the complete swap if final execution, backing or settlement is inconsistent.",
+        "executionEvent": "OmniBurnFeeAccrued records final executed volume and both liability amounts."
+      },
+      "afterAddLiquidity": {
+        "used": false,
+        "returnedDeltaShape": null,
+        "positiveMeaning": null,
+        "negativeMeaning": null,
+        "backingSource": null,
+        "callerDeltaEquation": null,
+        "componentPolicies": {
+          "unspecified": null,
+          "currency0": null,
+          "currency1": null
+        },
+        "bounds": null,
+        "rounding": null,
+        "slippageOrMinimums": null,
+        "failureRule": null,
+        "executionEvent": null
+      },
+      "afterRemoveLiquidity": {
+        "used": false,
+        "returnedDeltaShape": null,
+        "positiveMeaning": null,
+        "negativeMeaning": null,
+        "backingSource": null,
+        "callerDeltaEquation": null,
+        "componentPolicies": {
+          "unspecified": null,
+          "currency0": null,
+          "currency1": null
+        },
+        "bounds": null,
+        "rounding": null,
+        "slippageOrMinimums": null,
+        "failureRule": null,
+        "executionEvent": null
+      }
+    },
+    "erc6909Claims": {
+      "used": false,
+      "currencyIdDerivation": null,
+      "claimBalanceScope": null,
+      "poolIdIncludedInClaimId": null,
+      "owner": null,
+      "operatorPolicy": null,
+      "mintFlow": null,
+      "burnFlow": null,
+      "takeSettleFlow": null,
+      "liabilityKeys": null,
+      "liabilityKeyDimensions": [],
+      "crossPoolNetting": null,
+      "transferPolicy": null,
+      "redemption": null,
+      "roundingDust": null,
+      "aggregateSolvencyEquation": null
+    },
+    "nestedActions": {
+      "used": false,
+      "directPoolManagerCalls": false,
+      "routerCalls": false,
+      "allowedActions": [],
+      "samePoolPolicy": null,
+      "crossPoolPolicy": null,
+      "callbackSuppression": null,
+      "directCallbackBehavior": null,
+      "routerCallbackBehavior": null,
+      "maximumDepth": null,
+      "stateCommitOrder": null,
+      "transientDeltaOwner": null,
+      "syncInterleaving": null,
+      "slippageAggregation": null,
+      "failureAtomicity": null
+    }
+  },
+  "noHookArchitecture": null,
+  "valueFlows": [
+    {
+      "id": "canonical-swap",
+      "action": "execute canonical-pool swap",
+      "asset": "eth and launched-token",
+      "from": "the authenticated router caller",
+      "to": "the exact canonical PoolManager PoolId",
+      "amountRule": "Execute the requested exact-input or exact-output mode after applying the immutable inclusive hook fee to gross ETH volume.",
+      "settlement": "PoolManager and the reviewed router settle every touched currency to zero before unlock returns.",
+      "failure": "Any callback, slippage, deadline or settlement failure reverts the complete swap."
+    },
+    {
+      "id": "hook-fee-accrual",
+      "action": "accrue inclusive Programmable and burn fees",
+      "asset": "eth",
+      "from": "executed gross quote-side volume of each successful canonical-pool swap",
+      "to": "separate PoolId-scoped platform and burn liabilities",
+      "amountRule": "At the reference one-percent setting, accrue 0.10 percent to Programmable and 0.90 percent to burn escrow; supported launch settings are immutable whole percentages from one through ten.",
+      "settlement": "Record both liabilities atomically with the return delta and keep rounding dust separately attributable.",
+      "failure": "Revert the complete swap if either liability or its backing cannot be recorded exactly."
+    },
+    {
+      "id": "bridge-batch-dispatch",
+      "action": "create a typed deBridge burn order",
+      "asset": "eth burn liability",
+      "from": "the exact PoolId-scoped source escrow",
+      "to": "the pinned Ethereum DLN source contract",
+      "amountRule": "Dispatch at most the immutable launch batch cap after the current executor supplies a finite quote, minimum output and expiry.",
+      "settlement": "The source escrow validates the fixed destination chain, token, receiver, burn adapter, order nonce and payload hash before creating one DLN order.",
+      "failure": "Revert without reducing escrow liability if order creation fails; expired cancellation returns only to the same source escrow."
+    },
+    {
+      "id": "destination-buy-and-burn",
+      "action": "fulfill purchase and burn destination token",
+      "asset": "creator-selected destination token",
+      "from": "the deBridge destination hook engine after full order fulfillment",
+      "to": "the immutable reviewed destination burn adapter",
+      "amountRule": "Burn the exact post-execution token amount after validating the order id, model, PoolId, token, amount, nonce, payload hash and expiry.",
+      "settlement": "A non-atomic success-required hook keeps output in the deBridge engine until the typed burn action succeeds.",
+      "failure": "Leave output pending under the immutable cancellation authority and never redirect it to the executor."
+    }
+  ],
+  "authorities": [
+    {
+      "role": "programmable-platform-owner",
+      "controller": "0x4957f49620AFf3Adbbe8195a4f633E49cc93376c",
+      "capabilities": ["claim only the exact platform liability to an owner-selected destination"],
+      "mutable": false,
+      "delay": "none",
+      "userExitImpact": "This role cannot alter pool economics, burn funds, creator configuration or user liquidity exits."
+    },
+    {
+      "role": "launch-creator",
+      "controller": "the authenticated creator recorded by the launch factory",
+      "capabilities": ["replace the executor address only"],
+      "mutable": false,
+      "delay": "replacement takes effect in the confirmed transaction",
+      "userExitImpact": "The creator cannot change fee, destination, token, burn adapter, batch cap or historical liabilities."
+    },
+    {
+      "role": "creator-selected-executor",
+      "controller": "the current nonzero executor address recorded for the PoolId",
+      "capabilities": ["submit one typed bounded deBridge batch", "retry a failed or expired batch"],
+      "mutable": true,
+      "delay": "the launch creator may replace this address at any time",
+      "userExitImpact": "Executor loss stops automation only; manual execution resumes after replacement and trading and liquidity exits remain independent."
+    },
+    {
+      "role": "immutable-order-cancellation-authority",
+      "controller": "the source escrow or destination recovery adapter derived and bound at launch",
+      "capabilities": ["cancel only an expired matching order to its predetermined recovery destination"],
+      "mutable": false,
+      "delay": "only after the order expiry and deBridge cancellation conditions are satisfied",
+      "userExitImpact": "This role cannot redirect funds, modify pool configuration, trade user assets or alter liquidity exits."
+    }
+  ],
+  "dependencies": {
+    "onchain": [
+      {
+        "id": "debridge-dln-source-ethereum",
+        "name": "deBridge DLN Source on Ethereum",
+        "kind": "bridge-order-source",
+        "repository": "https://github.com/debridge-finance/dln-contracts",
+        "revision": "d54e94f2b5102bff89a4df506404bb77f3edc148",
+        "packageVersion": null,
+        "license": "GPL-2.0-or-later after BSL-1.1 change date",
+        "sourceProvenance": "pinned-source",
+        "deploymentRecordId": null,
+        "chainAddress": "0xeF4fB24aD0916217251F553c0596F8Edc630EB66",
+        "runtimeHash": null,
+        "deploymentEvidencePath": null,
+        "trust": "Official deBridge documentation identifies this Ethereum deployment; runtime identity and upgrade authority still require prototype evidence.",
+        "failure": "Order creation reverts and the source escrow retains the complete batch liability.",
+        "fallback": "The creator retries after recovery; no alternate bridge or arbitrary target is accepted by an existing launch."
+      },
+      {
+        "id": "debridge-dln-destination-base",
+        "name": "deBridge DLN Destination on Base",
+        "kind": "bridge-destination-caller",
+        "repository": "https://github.com/debridge-finance/dln-contracts",
+        "revision": "d54e94f2b5102bff89a4df506404bb77f3edc148",
+        "packageVersion": null,
+        "license": "GPL-2.0-or-later after BSL-1.1 change date",
+        "sourceProvenance": "pinned-source",
+        "deploymentRecordId": null,
+        "chainAddress": "0xE7351Fd770A37282b91D153Ee690B63579D6dd7f",
+        "runtimeHash": "0x6bec2bf64f7e824109f6ed55f77dd7665801d6195e461666ad6a5342a9f6daf5",
+        "deploymentEvidencePath": null,
+        "trust": "This official deployment verifies order fulfillment, but caller identity alone never authorizes the destination burn adapter.",
+        "failure": "A failed success-required destination hook leaves the order outcome pending for retry or bounded cancellation.",
+        "fallback": "No unauthenticated execution path exists; the immutable order authority may cancel only to the declared recovery destination."
+      },
+      {
+        "id": "debridge-external-call-adapter-base",
+        "name": "deBridge External Call Adapter on Base",
+        "kind": "destination-hook-engine",
+        "repository": "https://github.com/debridge-finance/dln-contracts",
+        "revision": "d54e94f2b5102bff89a4df506404bb77f3edc148",
+        "packageVersion": null,
+        "license": "GPL-2.0-or-later after BSL-1.1 change date",
+        "sourceProvenance": "pinned-source",
+        "deploymentRecordId": null,
+        "chainAddress": "0x61eF2e01E603aEB5Cd96F9eC9AE76cc6A68f6cF9",
+        "runtimeHash": "0x6bec2bf64f7e824109f6ed55f77dd7665801d6195e461666ad6a5342a9f6daf5",
+        "deploymentEvidencePath": null,
+        "trust": "The official adapter holds non-atomic hook output until execution or cancellation; the OmniBurn adapter must independently validate the complete order domain.",
+        "failure": "Destination output remains pending and cannot be treated as burned until the burn receipt exists.",
+        "fallback": "Retry the exact hook or cancel under the immutable recovery rule without paying the executor."
+      }
+    ],
+    "offchain": []
+  },
+  "operations": {
+    "keeper": {
+      "required": false,
+      "actor": "The creator-selected executor wallet, used manually or by the optional self-hosted worker.",
+      "action": "Submit one typed bounded batch after inspecting a fresh deBridge quote.",
+      "cadence": "Creator selected, subject to one active batch, cooldown and immutable maximum batch size.",
+      "authentication": "Only the current executor address recorded for the exact PoolId may dispatch or retry.",
+      "funding": "The creator funds its executor with source-chain gas only; fee principal never enters the wallet.",
+      "failure": "Automation stops for that launch without blocking swaps, claims, escrow solvency or liquidity exits.",
+      "fallback": "The creator executes manually or replaces the executor address."
+    },
+    "oracle": {
+      "required": false,
+      "actor": null,
+      "action": null,
+      "cadence": null,
+      "authentication": null,
+      "funding": null,
+      "failure": null,
+      "fallback": null
+    },
+    "monitoring": "Index fee accrual, executor changes, batch creation, deBridge order ids, destination execution, cancellation and burn receipts; alert on stale active batches, quote expiry, escrow imbalance and worker gas runway.",
+    "incidentResponse": "Stop dispatching new batches on a dependency mismatch, preserve trading and liabilities, publish the affected PoolIds, and retry or cancel only through the immutable recovery path."
+  },
+  "integration": {
+    "routerGeneration": null,
+    "routerDependencyId": null,
+    "permit2DependencyId": null,
+    "stateViewDependencyId": null,
+    "quoterDependencyId": null,
+    "sdkDependencies": [],
+    "routerActionProfile": {
+      "routerVersionExplicit": null,
+      "universalRouterCommand": null,
+      "v4Actions": [],
+      "settlementMode": null,
+      "permit2Mode": null,
+      "finalSwapDeltaValidated": null
+    },
+    "appSourcePaths": [],
+    "integrationTestPaths": [],
+    "quoteExecutionParity": null,
+    "swapModes": ["zeroForOne-exactInput","zeroForOne-exactOutput","oneForZero-exactInput","oneForZero-exactOutput"],
+    "partialFills": "Fee accrual uses only final executed gross ETH after a partial fill; the bridge path never uses an unexecuted requested amount.",
+    "slippage": "The external swap client must validate final caller deltas after the hook fee; each deBridge batch separately binds creator-approved minimum output and maximum batch size.",
+    "deadline": "Swap and bridge transactions use independent finite deadlines; an expired bridge quote cannot reduce escrow liability.",
+    "permit2": "No swap client is supplied by this proposal. Any external client owns its Permit2 approvals and must bind token, spender, amount, nonce, chain and expiration.",
+    "stateReads": "Pool and liability views use one confirmed Ethereum block; cross-chain status remains pending until confirmed destination events and burn receipt reconciliation.",
+    "events": [
+      "TokenCreated(address indexed token,uint256 supply,bytes32 indexed modelId)",
+      "OmniBurnConfigured(bytes32 indexed poolId,uint24 selectedFee,address indexed executor,bytes32 destinationConfigHash)",
+      "OmniBurnFeeAccrued(bytes32 indexed poolId,address quoteAsset,uint256 grossQuoteVolume,uint256 platformAmount,uint256 burnAmount)",
+      "ProgrammableFeeClaimed(bytes32 indexed poolId,address indexed owner,address indexed destination,address quoteAsset,uint256 amount)",
+      "ExecutorChanged(bytes32 indexed poolId,address indexed previousExecutor,address indexed newExecutor)",
+      "OmniBurnBatchDispatched(bytes32 indexed poolId,bytes32 indexed orderId,uint256 amount,uint256 minimumOutput,uint64 expiry)",
+      "OmniBurnBatchFailed(bytes32 indexed poolId,bytes32 indexed orderId,uint8 reason)",
+      "OmniBurnBatchCanceled(bytes32 indexed poolId,bytes32 indexed orderId,uint256 returnedAmount)",
+      "OmniBurnExecuted(bytes32 indexed poolId,bytes32 indexed orderId,address token,uint256 amount,bytes32 burnReceipt)"
+    ],
+    "routingAndDiscoverability": {
+      "routingMode": "not-planned",
+      "allowlistTriggers": {
+        "usesDeltaFlag": true,
+        "addressStartsWith91": false,
+        "targetsMajorPair": false,
+        "permissionedPool": false
+      },
+      "uniswapRoutingStatus": "not-applicable",
+      "hookRegistryStatus": "not-submitted",
+      "customHookDataRequired": false,
+      "standardRouterCompatible": true,
+      "permissionedRouting": {
+        "required": false,
+        "minimumRouterGeneration": null,
+        "adapterCurrencyUsed": null,
+        "allowedWrapperBindings": null,
+        "positionManagerBinding": null,
+        "routingAllowlistRequiredPerChain": null
+      },
+      "sourcePaths": [],
+      "testPaths": []
+    },
+    "dataReconstruction": {
+      "mode": "events-with-confirmed-reads",
+      "eventCoverage": "Ordered source events reconstruct launch configuration, fee liabilities, executor changes and batch state; destination events reconstruct execution and burns.",
+      "cursor": "block-number-transaction-index-log-index",
+      "startBlockPolicy": "Start each chain at the reviewed factory or adapter deployment block and process every matching log in canonical order.",
+      "finalityDepth": 12,
+      "reorgPolicy": "Store checkpoint hashes, roll back orphaned events and derived rows, and replay from the last common finalized ancestor.",
+      "backfillPolicy": "Use bounded chain-specific ranges with durable checkpoints and retry failed ranges without skipping logs.",
+      "checkpointPolicy": "Commit finalized block hash, cursor and derived batch state atomically per chain.",
+      "freshnessTargetSeconds": 60,
+      "staleAfterSeconds": 300,
+      "freshnessMeasurement": "Expose source and destination finalized lag separately; never report a pending batch as burned.",
+      "reconciliation": "Compare indexed source liabilities and batch nonces with confirmed contract reads, then bind destination burn receipts to the exact deBridge order id.",
+      "reserveReconstruction": {
+        "used": true,
+        "balanceSources": ["Read hook and source-escrow ETH balances plus attributable PoolManager credit at one confirmed source-chain block."],
+        "liabilitySources": ["Reconstruct platform, available burn and active-batch liabilities from ordered events and confirm them with contract reads."],
+        "attributionKeys": ["chainId","modelVersion","poolId","currency","beneficiary"],
+        "solvencyEquation": "Confirmed hook and escrow ETH plus attributable PoolManager credit must cover platform liability, undispatched burn liability, active source orders and declared dust.",
+        "poolLiquidityTreatment": "excluded-from-hook-reserves",
+        "donationAndDustPolicy": "Unattributed donations and rounding dust remain separate and cannot conceal a beneficiary deficit.",
+        "reconciliation": "Suppress solvency and burn claims whenever event-derived liabilities, confirmed balances or destination receipts disagree."
+      },
+      "sourcePaths": [],
+      "testPaths": []
+    },
+    "platformHandoff": {
+      "intended": true,
+      "websiteRegistryPath": null,
+      "uiSourcePaths": [],
+      "apiSourcePaths": [],
+      "indexerSourcePaths": [],
+      "testPaths": [],
+      "reviewStatus": "not-requested",
+      "maintainerReviewRequired": true,
+      "selfApproval": false,
+      "availabilityClaimed": false,
+      "handoffNotes": "Programmable maintainers review the isolated hook, source escrow, destination adapter, manual action and self-hosted worker proposal; no registry, routing, deployment or availability is claimed."
+    }
+  },
+  "projectSurfaces": [
+    {
+      "id": "omniburn-system",
+      "kind": "cross-chain-launch-model",
+      "name": "OmniBurn system",
+      "summary": "The canonical hook, PoolId escrow, typed deBridge order path, destination burn adapter, manual action and optional creator worker form one review boundary.",
+      "executionBoundary": "hybrid",
+      "capabilityIds": [
+        "omniburn-lifecycle"
+      ],
+      "authorityRefs": ["programmable-platform-owner","launch-creator","creator-selected-executor","immutable-order-cancellation-authority"],
+      "valueFlowRefs": ["canonical-swap","hook-fee-accrual","bridge-batch-dispatch","destination-buy-and-burn"],
+      "assetRefs": ["eth","launched-token"],
+      "sourcePaths": [],
+      "testPaths": [],
+      "schemaPaths": [],
+      "evidencePaths": [],
+      "exposure": {
+        "movesValue": true,
+        "usesSignatures": true,
+        "makesExternalCalls": true,
+        "holdsCustody": true,
+        "handlesPii": false,
+        "usesGeolocation": false,
+        "usesSecrets": true
+      },
+      "profiles": {
+        "authority": {
+          "status": "applicable",
+          "summary": "PoolManager, launch creator, current executor, immutable platform owner and order cancellation authority have separate narrowly bounded capabilities.",
+          "controls": [
+            "Authenticate every hook callback through the exact PoolManager and canonical PoolId.",
+            "Allow the creator to replace only the executor and forbid every destination or fee mutation."
+          ],
+          "evidenceRefs": []
+        },
+        "valueFlow": {
+          "status": "applicable",
+          "summary": "Executed gross ETH becomes separately attributable platform and burn liabilities before bounded source orders and destination burns.",
+          "controls": [
+            "Reconcile every PoolId liability, active order and burn receipt without cross-pool netting.",
+            "Never transfer project fee principal to the creator executor."
+          ],
+          "evidenceRefs": []
+        },
+        "sourceOfTruth": {
+          "status": "applicable",
+          "summary": "Confirmed source and destination contract state is authoritative; the indexer and worker are never sources of truth for custody or burns.",
+          "controls": [
+            "Key every read and event by exact chain, model revision, PoolId, order id and batch nonce.",
+            "Report a burn only after confirmed destination receipt reconciliation."
+          ],
+          "evidenceRefs": []
+        },
+        "signaturesReplay": {
+          "status": "applicable",
+          "summary": "Executor transactions, DLN order ids and destination payloads require domain binding, nonce checks, deadlines and permanent replay protection.",
+          "controls": [
+            "Bind source and destination domains, contracts, action, PoolId, token, amounts, nonce and expiry.",
+            "Consume the exact order id before the burn interaction and retain its replay bit."
+          ],
+          "evidenceRefs": []
+        },
+        "externalCalls": {
+          "status": "applicable",
+          "summary": "Source escrow order creation and destination token burn are explicit external calls outside PoolManager callbacks.",
+          "controls": [
+            "Use only pinned DLN contracts and immutable typed destination adapters.",
+            "Commit state before interaction and validate success, return shape and actual balance changes."
+          ],
+          "evidenceRefs": []
+        },
+        "custody": {
+          "status": "applicable",
+          "summary": "The hook and source escrow hold platform and burn liabilities while the destination engine may hold fulfilled output pending burn.",
+          "controls": [
+            "Maintain PoolId and beneficiary scoped liabilities and prove aggregate solvency.",
+            "Restrict cancellation and recovery to predetermined contract custody."
+          ],
+          "evidenceRefs": []
+        },
+        "piiGeolocation": {
+          "status": "not-applicable",
+          "summary": "OmniBurn collects no private identity data or precise user geolocation.",
+          "controls": [],
+          "evidenceRefs": []
+        },
+        "secretBoundary": {
+          "status": "applicable",
+          "summary": "A self-hosted worker may use an executor private key and RPC credentials, but contracts and public artifacts contain no secrets.",
+          "controls": [
+            "Keep executor keys and private RPC credentials outside source, logs, calldata templates and evidence.",
+            "Fund executor wallets only for bounded gas needs and rotate them through the creator-only method."
+          ],
+          "evidenceRefs": []
+        },
+        "sourceTestSchema": {
+          "status": "applicable",
+          "summary": "The implementation manifest will bind hook, escrow, destination adapter, worker, UI and tests to one exact public revision.",
+          "controls": [
+            "Bind all executable source, generated configuration and tests to the exact public review target."
+          ],
+          "evidenceRefs": []
+        },
+        "failureRecovery": {
+          "status": "applicable",
+          "summary": "Invalid swaps revert atomically while bridge failures remain retryable or cancelable and cannot block trading or liquidity exits.",
+          "controls": [
+            "Test callback, bridge, worker, destination and indexer failures with independent recovery paths.",
+            "Preserve platform claims, project liabilities and standard liquidity exits during every incident."
+          ],
+          "evidenceRefs": []
+        }
+      },
+      "signedDataSource": {
+        "used": false,
+        "signerAuthorityRefs": [],
+        "signatureScheme": null,
+        "payloadSchemaPath": null,
+        "freshnessRule": null,
+        "replayProtection": null,
+        "onchainVerifierSurfaceId": null
+      },
+      "onchainOracleVerifier": {
+        "used": false,
+        "verifiedSourceSurfaceIds": [],
+        "verificationRule": null,
+        "freshnessRule": null,
+        "replayProtection": null,
+        "failureRule": null
+      }
+    }
+  ],
+  "projectCapabilities": [
+    {
+      "id": "omniburn-lifecycle",
+      "kind": "cross-chain-fee-burn-lifecycle",
+      "summary": "Accrue canonical-pool fees, custody isolated liabilities, create one typed cross-chain order and record a validated destination burn with optional creator automation.",
+      "surfaceIds": [
+        "omniburn-system"
+      ],
+      "securityTriggers": {
+        "authority": true,
+        "valueFlow": true,
+        "sourceOfTruth": true,
+        "signaturesReplay": true,
+        "externalCalls": true,
+        "custody": true,
+        "piiGeolocation": false,
+        "secretBoundary": true,
+        "sourceTestSchema": true,
+        "failureRecovery": true
+      },
+      "requiredProfiles": [
+        "authority",
+        "value-flow",
+        "source-of-truth",
+        "signatures-replay",
+        "external-calls",
+        "custody",
+        "secret-boundary",
+        "failure-recovery",
+        "source-test-schema"
+      ]
+    }
+  ],
+  "capabilities": {
+    "externalCalls": {
+      "used": true,
+      "targets": ["Pinned Ethereum deBridge DlnSource contract", "Immutable destination deBridge hook engine and typed burn adapter"],
+      "callSites": ["Source escrow dispatch creates one typed DLN order outside every PoolManager callback", "Destination adapter burns only the exact fulfilled token amount"],
+      "reentrancyPolicy": "A source dispatch lock commits the batch nonce and active status before the DLN call; destination execution consumes the order id before the burn call and reverts atomically on failure.",
+      "stateDriftPolicy": "Every call binds the immutable PoolId configuration, current executor, exact available liability, batch cap, destination domain, token, receiver, minimum output, nonce and expiry.",
+      "returnValuePolicy": "Validate low-level call success and exact expected return shape; confirm actual balance deltas and never trust nominal output alone.",
+      "failureAtomicity": "Source creation failure leaves liability unchanged; destination failure leaves output pending in the deBridge hook engine and never reports a burn."
+    },
+    "permissionedAsset": {
+      "used": false,
+      "officialUniswapPermissionedPool": null,
+      "issuer": null,
+      "jurisdiction": null,
+      "legalDocuments": [],
+      "underlyingClaim": null,
+      "custodian": null,
+      "adapter": null,
+      "hooks": null,
+      "positionManager": null,
+      "swapEligibility": null,
+      "liquidityEligibility": null,
+      "positionTransferability": null,
+      "pauseFreezeUnwind": null,
+      "redemption": null,
+      "routingLimitations": null
+    },
+    "oracle": {
+      "used": false,
+      "source": null,
+      "value": null,
+      "deployment": null,
+      "runtimeHash": null,
+      "decimals": null,
+      "heartbeatSeconds": null,
+      "maxAgeSeconds": null,
+      "observationType": null,
+      "windowSeconds": null,
+      "minimumAnswer": null,
+      "maximumAnswer": null,
+      "maximumDeviation": null,
+      "roundChecks": null,
+      "manipulationResistance": null,
+      "governance": null,
+      "fallback": null,
+      "maxFallbackAgeSeconds": null,
+      "failureRule": null
+    },
+    "keeper": {
+      "used": false,
+      "executionMode": null,
+      "minIntervalSeconds": null,
+      "maxDelaySeconds": null,
+      "permissionlessFallbackAfterSeconds": null,
+      "idempotencyKey": null,
+      "duplicateBehavior": null,
+      "lastProcessedState": null,
+      "boundedWork": null,
+      "maxItems": null,
+      "retryPolicy": null,
+      "zeroWorkBehavior": null,
+      "fundingSource": null,
+      "minimumGasRunway": null,
+      "alertThreshold": null,
+      "maximumGas": null,
+      "failureImpact": null,
+      "userExitIndependent": null,
+      "poolBinding": null,
+      "slippage": null,
+      "deadline": null,
+      "mevPolicy": null
+    },
+    "proof": {
+      "used": false,
+      "proofSystem": null,
+      "circuitRevision": null,
+      "verifyingKeyHash": null,
+      "verifierAddress": null,
+      "runtimeHash": null,
+      "setupType": null,
+      "setupProvenance": null,
+      "publicInputs": [],
+      "domainBindings": {
+        "chainId": null,
+        "verifyingContract": null,
+        "modelVersion": null,
+        "pool": null,
+        "action": null,
+        "actorOrRecipient": null,
+        "amountBounds": null,
+        "epochOrDeadline": null
+      },
+      "replayMode": null,
+      "nullifierScope": null,
+      "nullifierDerivation": null,
+      "nullifierStorage": null,
+      "atomicSpentCheck": null,
+      "resetPolicy": null,
+      "maximumProofBytes": null,
+      "maximumVerificationGas": null,
+      "verifierAuthority": null,
+      "failureRule": null,
+      "privacyClaim": null,
+      "metadataLeakage": null
+    },
+    "crossChain": {
+      "used": true,
+      "bridgeDependencyId": "debridge-dln-destination-base",
+      "source": {
+        "network": {
+          "namespace": "eip155",
+          "reference": "1"
+        },
+        "domain": "ethereum-mainnet",
+        "authenticatedSender": {
+          "encoding": "bridge-native",
+          "value": "dln-order-authority:source-escrow",
+          "canonicalizationRule": "Derive the exact source escrow authority from the deterministic DLN order fields and payload hash; never infer authority from the destination bridge caller alone."
+        }
+      },
+      "destination": {
+        "chainId": 8453,
+        "domain": "base-mainnet-reference-adapter",
+        "receiver": "0x61eF2e01E603aEB5Cd96F9eC9AE76cc6A68f6cF9",
+        "receiverDependencyId": "debridge-external-call-adapter-base",
+        "authenticatedBridgeCaller": "0xE7351Fd770A37282b91D153Ee690B63579D6dd7f"
+      },
+      "message": {
+        "identifierDerivation": "Use the deterministic DLN order id over source order fields and destination hook payload hash.",
+        "nonceDerivation": "Increment one unsigned batch nonce per source hook and PoolId before external order creation.",
+        "nonceScope": "per-source-sender-and-channel",
+        "customNonceRule": null,
+        "payloadHashRule": "Hash bridge dependency, source escrow, destination chain and domain, receiver, burn adapter, token, amount bounds, model id, PoolId, action, nonce and expiry.",
+        "idempotencyKeyRule": "Use keccak256 of the DLN order id, model id, PoolId, destination token and batch nonce.",
+        "idempotencyStorage": "Store each consumed order id and batch nonce before any destination burn external call.",
+        "atomicConsumption": true,
+        "duplicateBehavior": "ignore-after-authentication",
+        "domainBindings": {
+          "bridgeDependencyId": true,
+          "sourceNetwork": true,
+          "sourceDomain": true,
+          "sourceSender": true,
+          "destinationChainId": true,
+          "destinationDomain": true,
+          "receiver": true,
+          "receiverDependencyId": true,
+          "modelId": true,
+          "poolId": true,
+          "action": true,
+          "payloadHash": true,
+          "timestampOrExpiry": true,
+          "messageId": true,
+          "nonce": true
+        }
+      },
+      "finality": {
+        "mode": "bridge-attested-finality",
+        "minimumSourceConfirmations": 12,
+        "challengePeriodSeconds": 0,
+        "attestationRule": "Accept only an exact fulfilled DLN order whose order id commits to the reviewed destination hook payload and full take amount.",
+        "reorgBehavior": "bridge-native-finality",
+        "customFinalityRule": null
+      },
+      "ordering": {
+        "mode": "unordered-idempotent",
+        "sequenceKey": "The exact source escrow, PoolId and batch nonce identify an independent idempotent order.",
+        "outOfOrderBehavior": "ignore-after-authentication",
+        "maximumPendingMessages": 0,
+        "queueOverflowBehavior": null,
+        "pendingMessageExpirySeconds": 0,
+        "cleanupRule": null,
+        "releaseRule": null
+      },
+      "staleness": {
+        "timestampSource": "source-block-time",
+        "customTimestampRule": null,
+        "maximumMessageAgeSeconds": 86400,
+        "maximumFutureSkewSeconds": 60,
+        "staleMessageBehavior": "revert"
+      },
+      "failureBehavior": "revert-no-state-change",
+      "failureRule": "Any order, caller, source, domain, token, amount, payload, nonce, replay, expiry or burn failure reverts without recording a burn.",
+      "fallback": {
+        "mode": "manual-reconciliation-no-execution",
+        "authority": "immutable-order-cancellation-authority",
+        "rule": "After expiry, cancel only to the declared source escrow or destination recovery adapter; never release to the creator executor."
+      },
+      "quarantine": {
+        "used": true,
+        "storageRule": "The deBridge hook engine holds at most one authenticated pending order outcome per source PoolId while its burn action is unexecuted.",
+        "maximumEntries": 1,
+        "entryExpirySeconds": 86400,
+        "overflowBehavior": "reject-new",
+        "cleanupRule": "After expiry, preserve the replay bit and order receipt while releasing value only through the immutable cancellation rule.",
+        "releaseMode": "revalidate-and-retry",
+        "releaseRule": "Retry only the exact order before expiry after repeating every domain, token, amount, payload, nonce and burn-adapter check.",
+        "releaseAuthority": "creator-selected-executor",
+        "atomicRelease": true
+      }
+    },
+    "externalLiquidity": {
+      "used": false,
+      "custody": null,
+      "ownership": null,
+      "shareAccounting": null,
+      "solvencyEquation": null,
+      "lossAllocation": null,
+      "donationPolicy": null,
+      "exitPath": null,
+      "dependencyFailure": null
+    },
+    "asyncSwap": {
+      "used": true,
+      "supportedExactness": "Each burn batch is an exact-input source order with creator-approved minimum destination-token output.",
+      "custody": "Source ETH remains in PoolId escrow until order creation; fulfilled output remains in the deBridge hook engine until burn execution or bounded cancellation.",
+      "fillRule": "Accept only full DLN fulfillment of the declared destination amount and exact hook payload.",
+      "partialFillRule": "Partial destination fulfillment is rejected and cannot produce a burn receipt.",
+      "cancellation": "After expiry, only the immutable order cancellation authority may return value to the predetermined source escrow or recovery adapter.",
+      "expiry": "Every order and destination hook has a finite maximum age of one day in the reference configuration.",
+      "refund": "Refunds never reach the creator executor and restore only the exact PoolId-scoped project liability or declared recovery custody.",
+      "queueBound": 1,
+      "liveness": "The creator executes manually or runs an optional worker; trading and liquidity exits never depend on completion.",
+      "failureRule": "Any source creation, full-fill, payload validation or burn failure leaves value retryable or cancelable without recording completion."
+    },
+    "customCurve": {
+      "used": false,
+      "invariant": null,
+      "domain": null,
+      "rounding": null,
+      "monotonicity": null,
+      "discontinuities": null,
+      "inverse": null,
+      "differentialReference": null,
+      "failureRule": null
+    }
+  },
+  "capabilityExtensions": [],
+  "tokenBehaviorExtensions": [],
+  "security": {
+    "usesTxOrigin": false,
+    "userControlledDelegatecall": false,
+    "arbitraryExecution": false,
+    "unboundedCriticalLoop": false,
+    "ignoredCallResults": false,
+    "hiddenControls": false,
+    "assumesOnchainSecrecy": false,
+    "bypassesHookAddressValidation": false,
+    "signatureScheme": {
+      "used": false,
+      "standard": null,
+      "nonce": null,
+      "deadline": null,
+      "chain": null,
+      "verifyingContract": null,
+      "action": null,
+      "parameters": null,
+      "erc1271": null
+    }
+  },
+  "implementation": {
+    "sourcePaths": [],
+    "testPaths": [],
+    "compilerBuildInfoPaths": [],
+    "specificationPath": null,
+    "testEvidencePath": null,
+    "dependencyLockPath": null,
+    "gateStatusPath": null,
+    "reviewTargetPath": null,
+    "runtimeAssetManifestPath": null
+  },
+  "risk": {
+    "dimensions": {
+      "complexity": 4,
+      "customMath": 1,
+      "externalDependencies": 3,
+      "externalLiquidity": 0,
+      "valueAtRisk": 3,
+      "teamMaturity": 1,
+      "upgradeability": 0,
+      "autonomy": 1,
+      "priceImpact": 2
+    },
+    "rationales": {
+      "complexity": "The model combines four-quadrant return-delta fee accounting, source escrow, typed DLN orders, destination adapters, replay protection and optional workers.",
+      "customMath": "Bounded integer fee allocation and exact-output gross-up require rounding proofs but do not replace Uniswap pool pricing.",
+      "externalDependencies": "deBridge source, destination, hook engine and API availability affect batch execution and require exact runtime and operational review.",
+      "externalLiquidity": "The hook does not own an external liquidity position, vault share, JIT inventory or off-pool market-making reserve.",
+      "valueAtRisk": "Accumulated project fees and fulfilled destination output remain exposed until the exact burn receipt is confirmed.",
+      "teamMaturity": "A conservative nonzero process score remains until independent contract, bridge, economic and operational reviews are complete.",
+      "upgradeability": "Each launch hook, fee, destination, token, adapter and batch cap are immutable; only the non-custodial executor address may be replaced.",
+      "autonomy": "A creator-operated worker may submit bounded batches automatically, but manual execution is always available and trading is independent.",
+      "priceImpact": "The visible one-to-ten percent inclusive fee changes caller deltas, and each cross-chain buyback has separately disclosed execution impact."
+    },
+    "declaredTotal": 15,
+    "declaredTier": "high",
+    "featureTriggers": ["async-swap","autonomous","cross-chain","custom-accounting","custom-math","external-calls","price-impact","project-custody","project-external-calls","project-secret-boundary","project-signatures","project-value-flow","return-delta"]
+  },
+  "disclosures": [
+    "The selected total is immutable per launch and limited to whole percentages from one through ten; the fixed 0.10 percent Programmable allocation is included, not added.",
+    "The creator-selected executor controls timing and quote acceptance and may accept a poor price, but cannot redirect contract-held funds; immutable batch caps bound each attempt.",
+    "The Base configuration is a non-deployed reference adapter for preflight and testing. Additional deBridge destinations require reviewed chain-specific adapters and a new model revision.",
+    "deBridge hook caller identity alone is not authorization; the destination adapter must validate the complete order, domain, token, amount, payload, nonce and expiry.",
+    "A local or merged beta review is not an audit, deployment, routing approval, provider support statement or proof that any burn occurred."
+  ],
+  "unresolved": []
+}
