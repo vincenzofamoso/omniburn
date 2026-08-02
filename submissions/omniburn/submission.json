@@ -231,17 +231,12 @@
       "integration": "canonical-pool-hook",
       "enforcement": "non-bypassable",
       "hookFeeMechanismBinding": "hook.feeMechanism",
-      "supportedSwapModes": [
-        "zeroForOne-exactInput",
-        "zeroForOne-exactOutput",
-        "oneForZero-exactInput",
-        "oneForZero-exactOutput"
-      ],
+      "supportedSwapModes": [],
       "swapModePaths": {
-        "zeroForOneExactInput": "before-swap-return-delta",
-        "zeroForOneExactOutput": "after-swap-return-delta",
-        "oneForZeroExactInput": "after-swap-return-delta",
-        "oneForZeroExactOutput": "before-swap-return-delta"
+        "zeroForOneExactInput": null,
+        "zeroForOneExactOutput": null,
+        "oneForZeroExactInput": null,
+        "oneForZeroExactOutput": null
       },
       "selfCallPolicy": "same-pool-swap-forbidden"
     },
@@ -253,9 +248,9 @@
         "owner"
       ],
       "crossPoolNetting": false,
-      "valueFlowId": "hook-fee-accrual",
-      "collectionEvent": "OmniBurnFeeAccrued(bytes32 indexed poolId,address quoteAsset,uint256 grossQuoteVolume,uint256 platformAmount,uint256 burnAmount)",
-      "claimEvent": "ProgrammableFeeClaimed(bytes32 indexed poolId,address indexed owner,address indexed destination,address quoteAsset,uint256 amount)"
+      "valueFlowId": null,
+      "collectionEvent": null,
+      "claimEvent": null
     },
     "evidence": {
       "sourcePaths": [],
