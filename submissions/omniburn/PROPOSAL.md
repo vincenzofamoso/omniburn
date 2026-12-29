@@ -55,8 +55,18 @@ Bridge, API, worker, RPC and destination failures never block swaps or standard 
 
 The proposed product includes launch configuration, a manual Bridge and Burn action, a simple creator-operated worker, source and destination status indexing, fee and batch accounting, burn receipts and monitoring. It supplies no swap client and claims no Uniswap routing, Hooklist, deployment or availability.
 
-## Architecture-review blocker
+## Outstanding gates and architecture review
 
 Programmable schema 1.3.0 currently requires `capabilities.crossChain.destination.chainId` to equal the launch `target.chainId`. OmniBurn intentionally has an Ethereum canonical launch pool as the source and a different reviewed destination chain. The submission preserves the real direction and therefore receives `CROSS_CHAIN_DESTINATION_CHAIN_MISMATCH` rather than falsifying either chain.
 
-Maintainers need to choose how an outbound source-chain launch binds its destination adapter or companion-chain package. This is a schema and architecture-review question, not a claim that the mechanism is unsafe. Solidity implementation remains paused until that question is resolved and preflight permits prototype work.
+The chain mismatch is one structural preflight diagnostic, not the only readiness blocker. Applicant-owned work is still missing:
+
+- Executable hook, fixed-supply token or factory, source escrow, Base burn adapter, and launch graph with a source-bound launch plan and deployment tooling.
+- PoolManager authentication, exact permissions, return-delta settlement, and backed platform/project accounting across all four swap quadrants. The current policy also requires cumulative independent remainders so fragmented swaps and claims cannot erase fee entitlements.
+- Bridge replay, partial-fill, reorg, reentrancy, failure and recovery behavior, plus balance/liability solvency and loss-of-executor tests.
+- Exact deBridge proxy implementation, admin and upgrade-authority bindings; a matching proxy runtime hash alone is insufficient.
+- Executed build, unit, integration, fuzz, invariant, fork and static-analysis evidence. Every item in TEST_PLAN.md remains planned.
+
+Separately, maintainers must define the Ethereum-to-Base outbound integration and the supported submission migration. The originally generated package uses schema 1.3.0 and the six-file Builder Beta contract. Current platform documentation describes a newer submission standard, fee policy and intake destination; these must be resolved against the trusted workflow before generating a replacement package. We will not hand-edit generated manifests or add an unbound launch.json to simulate readiness.
+
+This remains a proposal with no executable prototype or launchability claim. The unresolved platform decisions do not complete or waive the applicant work above. Production contract implementation remains gated on a coherent preflight and architecture decision.

@@ -9,7 +9,9 @@
 - Read-only Base RPC runtime hashes for the documented DLN destination and external-call adapter proxies
 - Worked fee, conservation, rounding and failure examples in the proposal
 
-The current deterministic result is `REDESIGN_REQUIRED` solely because the launch target is Ethereum while the reference burn destination is Base. The report is stored in `compatibility-report.json` and preserves that real direction.
+The historical schema 1.3.0 report records `REDESIGN_REQUIRED` for the Ethereum-source/Base-destination mismatch. This is a structural diagnostic, not a statement that it is the only blocker. Executable contracts, fee accounting, launch tooling, proxy implementation/admin bindings and the planned test evidence are also missing. The stored report has not been rerun or promoted under the newer platform standard.
+
+The proposal repository and original draft application PR #62 were published; that original package binds commit `32b93d6600bbafdea5d3fd0ca04d9a9c17268a5e`. This documentation correction does not update that immutable binding or complete prototype review.
 
 ## Not completed or claimed
 
@@ -17,7 +19,7 @@ The current deterministic result is `REDESIGN_REQUIRED` solely because the launc
 - Unit, fork, fuzz or invariant tests
 - Static analysis
 - Independent security, bridge or economic review
-- Public repository binding, push or application PR
+- A replacement source-bound application package under the current intake contract
 - Deployment, source verification, live fee collection or burn execution
 - Routing, Hooklist, indexing, provider or platform availability
 

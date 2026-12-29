@@ -1,6 +1,6 @@
 # OmniBurn test plan
 
-Planned tests are not yet executed. Solidity work starts only after the outbound cross-chain schema question is resolved and preflight permits a prototype.
+Planned tests are not yet executed. No executable hook, escrow, burn adapter or launch graph is present. The outbound cross-chain schema question and current intake migration are separate from these missing applicant deliverables. Solidity work starts only after a coherent current preflight permits a prototype.
 
 ## Hook and launch
 
@@ -20,6 +20,7 @@ Planned tests are not yet executed. Solidity work starts only after the outbound
 - Exact-output gross-up, tiny amounts and rounding dust
 - Native sync and settle ordering and zero deltas before unlock end
 - Platform plus burn liabilities equal collected hook amount for every successful swap
+- Cumulative independent platform/project remainders survive fragmented swaps and claims; dust cannot reset either entitlement
 - Cross-pool same-currency isolation and no netting
 - Platform owner-only claims, arbitrary owner-selected claim destination and unauthorized claim rejection
 - Reverting/reentrant claim recipients and historical-entitlement preservation
