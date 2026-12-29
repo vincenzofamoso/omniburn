@@ -30,3 +30,9 @@ The proposal repository and original draft application PR #62 were published; th
 - deBridge Hooks trust and execution model: `https://docs.debridge.com/dln-details/overview/deBridge-hooks`
 - Pinned deBridge source revision: `d54e94f2b5102bff89a4df506404bb77f3edc148`
 - Base proxy runtime hash observed for `0xE7351Fd770A37282b91D153Ee690B63579D6dd7f` and `0x61eF2e01E603aEB5Cd96F9eC9AE76cc6A68f6cF9`: `0x6bec2bf64f7e824109f6ed55f77dd7665801d6195e461666ad6a5342a9f6daf5`
+
+## Intake availability checked 29 December 2026
+
+GitHub reports `programmablehq/PROGRAMMABLE` as archived and read-only. A follow-up comment to PR #62 was rejected with HTTP 403 for that reason. The `0xprogrammable/submit-launch` destination referenced by current platform documentation redirects to `programmablehq/Launch-Policy`, which GitHub also reports as archived. Neither endpoint currently provides a writable continuation for this application. No replacement submission or comment has been published there.
+
+The documentation correction is published in this source repository; the central PR continues to bind the older source revision. A writable, maintainer-designated intake contract and the outbound-chain architecture decision are required before preparing a replacement application. These external blockers do not complete the missing applicant implementation or tests.
